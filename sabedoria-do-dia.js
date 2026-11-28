@@ -24,6 +24,7 @@ function pair(key){const n=Math.floor((Date.parse(key+'T00:00:00Z')-epoch)/86400
 const style=document.createElement('style');style.textContent=`
 #raiz-sabedoria{grid-column:1/-1;box-sizing:border-box;width:100%;min-width:0;padding:clamp(14px,2.4vw,28px);border-radius:24px;background:linear-gradient(135deg,#153526,#244b37);color:#f7efdc;border:1px solid #bca371;box-shadow:0 12px 30px #0a211b44;margin:12px 0;overflow:hidden}
 #raiz-sabedoria h2,#raiz-sabedoria h3{color:#f4deb0;margin:0;line-height:1.3}
+#raiz-sabedoria h2{color:#E7CC93!important;-webkit-text-fill-color:#E7CC93!important;-webkit-text-stroke:0!important;background:none!important;text-shadow:0 2px 5px #0005!important;filter:none!important}
 #raiz-sabedoria .sd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 #raiz-sabedoria .sd-card{background:linear-gradient(125deg,#ffffff17,#ffffff06);border:1px solid #ffffff26;border-radius:16px;overflow:hidden;min-width:0}
 #raiz-sabedoria .sd-copy{padding:14px;display:grid;gap:8px}
