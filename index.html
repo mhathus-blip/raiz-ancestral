@@ -1194,6 +1194,7 @@ html:not(.raiz-original-v12) .site-footer{
  }
 }
 </style>
+<script src="/sabedoria-do-dia.js"></script>
 </head>
 <body>
 <a href="#catalogo" class="raiz-pular-catalogo">Pular diretamente para os produtos</a>
@@ -1798,6 +1799,7 @@ const botao = elemento("a", "buy", textoBotao);
         card.append(compartilhar);
         container.append(card);
       });
+      window.raizSabedoria?.mount(container, paginaAtual === 1 && !termos.length && categoriaAtual === 'Todos' && lojaAtual === 'todas' && !somenteFavoritos);
     }
 
     async function carregarProdutos() {
