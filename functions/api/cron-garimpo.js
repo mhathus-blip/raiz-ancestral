@@ -33,7 +33,12 @@ async function shopee(app,secret,term){
   body:payload,signal:AbortSignal.timeout(13000)
  });
  const json=await resp.json().catch(()=>null);
- if(!resp.ok||!json||json.errors?.length||!Array.isArray(json.data?.productOfferV2?.nodes))throw Error("API Shopee indisponível ou resposta inesperada");
+ if(!resp.ok||!json||json.errors?.length||!Array.isArray(json.data?.productOfferV2?.nodes)){
+  // Registra o motivo real (status HTTP / erro GraphQL) para diagnóstico,
+  // sem expor credenciais: só status e mensagem da API, truncados.
+  const apiMsg=String(json?.errors?.[0]?.message||"").replace(/\s+/g," ").slice(0,120);
+  throw Error("Shopee HTTP "+resp.status+(apiMsg?": "+apiMsg:" (resposta inesperada)"));
+ }
  return json.data.productOfferV2.nodes;
 }
 export async function onRequestPost({request,env}){
@@ -67,7 +72,15 @@ export async function onRequestPost({request,env}){
  const seen=new Set(),issues=[];
  try{
   for(const term of temas){
-   let matches;try{matches=await shopee(app,secret,term);stats.termos_consultados++}catch{issues.push("Consulta Shopee indisponível para um dos temas");break}
+   let matches;
+   try{matches=await shopee(app,secret,term);stats.termos_consultados++}
+   catch(error){
+    // Um tema falhar não pode derrubar a rodada inteira: registra o motivo
+    // e segue para o próximo tema (antes era "break" e os demais nem eram tentados).
+    const reason=String(error?.message||error||"erro desconhecido").slice(0,160);
+    issues.push("Consulta Shopee falhou ("+term+"): "+reason);
+    continue;
+   }
    const eligible=matches.filter(p=>p?.itemId&&/^\d{3,20}$/.test(String(p.itemId))&&p?.productName&&validUrl(p.offerLink,true)&&relevant(term,p.productName)).slice(0,6);
    for(const p of eligible){
     const id=String(p.itemId);if(seen.has(id))continue;seen.add(id);stats.encontrados++;
@@ -98,7 +111,7 @@ export async function onRequestPost({request,env}){
   }
  }catch{issues.push("Falha inesperada na verificação")}
  const status=issues.length?(stats.termos_consultados?"parcial":"erro"):"concluido";
- try{await db("raiz_garimpo_execucoes?id=eq."+run.id,"PATCH",{situacao:status,concluido_em:new Date().toISOString(),...stats,observacao:issues.length?[...new Set(issues)].join("; ").slice(0,500):"Varredura concluída; descontos não confirmados pela loja"})}
+ try{await db("raiz_garimpo_execucoes?id=eq."+run.id,"PATCH",{situacao:status,concluido_em:new Date().toISOString(),...stats,observacao:issues.length?[...new Set(issues)].join("; ").slice(0,1000):"Varredura concluída; descontos não confirmados pela loja"})}
  catch{return send({erro:"Falha ao gravar resumo da verificação"},502)}
  return send({ok:status==="concluido",situacao:status,...stats});
 }
