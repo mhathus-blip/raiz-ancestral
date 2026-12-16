@@ -244,7 +244,7 @@ html:not(.raiz-original-v12) .raiz-area-botanica::before {
   opacity:.47;
   background-image:
     linear-gradient(180deg,rgba(229,237,201,.28) 0%,rgba(229,237,201,.12) 43%,rgba(229,237,201,.95) 95%),
-    url("/assets/fundo-descobertas-dia.webp");
+    url("/assets/fundo-descobertas-dia-otimizado.svg");
   background-repeat:no-repeat,no-repeat;
   background-size:cover,100% auto;
   background-position:center,center top;
@@ -325,7 +325,7 @@ html:not(.raiz-original-v12) .raiz-area-botanica::after{
   pointer-events:none!important;
   background-image:
     linear-gradient(rgba(224,237,197,.20),rgba(222,235,195,.24)),
-    url("/assets/fundo-descobertas-dia.webp")!important;
+    url("/assets/fundo-descobertas-dia-otimizado.svg")!important;
   background-repeat:no-repeat,no-repeat!important;
   background-size:cover,100% 62%!important;
   opacity:.76!important;
@@ -381,4 +381,34 @@ html:not(.raiz-original-v12) .raiz-area-botanica::after{
 }
 @media(prefers-reduced-motion:reduce){
  .raiz-pular-catalogo{transition:none}
+}
+
+/* Correção 2026-12-15 (revisão do Paulo): fundo botânico contínuo, sem emendas.
+   Antes eram duas faixas da foto (topo/base) dentro do contêiner estreito,
+   gerando corte horizontal no meio e faixas laterais abruptas. Agora a área
+   ocupa a largura inteira da tela e usa uma única foto em cover, com véu
+   verde claro e desvanecimento nas bordas superior/inferior. */
+html:not(.raiz-original-v12) .raiz-area-botanica{
+  width:100vw;
+  margin-left:calc(50% - 50vw);
+  margin-right:calc(50% - 50vw);
+  padding:28px max(16px,calc((100vw - 1180px)/2)) 36px;
+  background:linear-gradient(180deg,#ccd7ab 0%,#b9c79a 48%,#c2d0a3 100%)!important;
+}
+html:not(.raiz-original-v12) .raiz-area-botanica::before{
+  background-image:
+    linear-gradient(180deg,rgba(224,235,193,.62) 0%,rgba(214,229,181,.48) 45%,rgba(218,231,186,.58) 100%),
+    url("/assets/fundo-descobertas-dia-otimizado.svg")!important;
+  background-repeat:no-repeat,no-repeat!important;
+  background-size:cover,cover!important;
+  background-position:center,center!important;
+  opacity:.52!important;
+  transform:none!important;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 110px,#000 calc(100% - 110px),transparent 100%)!important;
+  mask-image:linear-gradient(to bottom,transparent 0,#000 110px,#000 calc(100% - 110px),transparent 100%)!important;
+}
+html:not(.raiz-original-v12) .raiz-area-botanica::after{display:none!important}
+@media(max-width:760px){
+  html:not(.raiz-original-v12) .raiz-area-botanica{padding:20px 10px 26px}
+  html:not(.raiz-original-v12) .raiz-area-botanica::before{opacity:.4!important}
 }
