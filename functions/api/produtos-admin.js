@@ -102,8 +102,8 @@ async function readCatalogForAdmin(ctx,columns){
  return {data:items};
 }
 /* V13.11 — verificação administrativa contra duplicidade.
-   ID Shopee, link, nome exato e nome muito semelhante (>=82%) bloqueiam;
-   diferenças claras de tamanho e variante continuam sendo comparadas pelos tokens. */
+   ID Shopee, link, nome exato e nomes muito semelhantes (>=82%) bloqueiam.
+   Pesos, volumes e quantidades incompatíveis não são tratados como iguais. */
 const dupNorm=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function dupLink(value){
  try{
@@ -119,7 +119,25 @@ function dupShopeeId(value){
  const id=String(value||'').trim();
  return /^\d{3,20}$/.test(id)?id:'';
 }
-function dupScore(a,b){
+function dupVariantAmounts(value){
+  const text=String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const amounts={};
+  const pattern=/\b(\d+(?:[.,]\d+)?)\s*(kg|g|mg|ml|l|unidades?|unid|und|pcs)\b/g;
+  for(const match of text.matchAll(pattern)){
+   const amount=Number(match[1].replace(",","."));
+   const unit=match[2];
+   if(!Number.isFinite(amount))continue;
+   if(unit==="kg"||unit==="g"||unit==="mg")amounts.peso=amount*(unit==="kg"?1000:unit==="mg"?0.001:1);
+   else if(unit==="l"||unit==="ml")amounts.volume=amount*(unit==="l"?1000:1);
+   else amounts.unidades=amount;
+  }
+  return amounts;
+ }
+ function dupVariantConflict(a,b){
+  const left=dupVariantAmounts(a),right=dupVariantAmounts(b);
+  return Object.keys(left).some(key=>right[key]!==undefined&&Math.abs(left[key]-right[key])>0.0001);
+ }
+ function dupScore(a,b){
  if(!a||!b)return 0;
  if(a===b)return 1;
  const x=new Set(a.split(' ').filter(t=>t.length>1));
@@ -140,7 +158,8 @@ function dupeMatches(rows,input,excludeId=0){
   const sameShop=dupNorm(p.loja)===shop;
   const idMatch=!!(shopee&&sameShop&&dupShopeeId(p.shopee_product_id)===shopee);
   const linkMatch=!!(link&&dupLink(p.link_afiliado)===link);
-  const score=sameShop?dupScore(name,dupNorm(p.nome)):0;
+  const variantConflict=sameShop&&dupVariantConflict(input.nome,p.nome);
+   const score=sameShop&&!variantConflict?dupScore(name,dupNorm(p.nome)):0;
   const exactName=!!(sameShop&&name&&name===dupNorm(p.nome));
   if(!idMatch&&!linkMatch&&!exactName&&score<.82)continue;
   const similarName=score>=.82;
