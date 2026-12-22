@@ -27,25 +27,33 @@ function relevant(term,name){
 }
 async function shopee(app,secret,term){
  const query='query { productOfferV2(keyword: '+JSON.stringify(term)+') { nodes { itemId productName imageUrl priceMin offerLink } } }';
- const payload=JSON.stringify({query}),stamp=Math.floor(Date.now()/1000);
- const bytes=new TextEncoder().encode(app+stamp+payload+secret);
- const digest=await crypto.subtle.digest("SHA-256",bytes);
- const signature=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
- const resp=await fetch("https://open-api.affiliate.shopee.com.br/graphql",{
-  method:"POST",headers:{"Content-Type":"application/json",Authorization:"SHA256 Credential="+app+", Timestamp="+stamp+", Signature="+signature},
-  body:payload,signal:AbortSignal.timeout(13000)
- });
- const json=await resp.json().catch(()=>null);
- if(!resp.ok||!json||json.errors?.length||!Array.isArray(json.data?.productOfferV2?.nodes)){
-  // Registra o motivo real (status HTTP / erro GraphQL) para diagnóstico,
-  // sem expor credenciais: só status e mensagem da API, truncados.
-  const graphError=Array.isArray(json?.errors)?json.errors[0]:null;
+ const payload=JSON.stringify({query});
+ for(let attempt=0;attempt<2;attempt++){
+  const stamp=Math.floor(Date.now()/1000);
+  const bytes=new TextEncoder().encode(app+stamp+payload+secret);
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  const signature=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const resp=await fetch("https://open-api.affiliate.shopee.com.br/graphql",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Accept":"application/json",Authorization:"SHA256 Credential="+app+", Timestamp="+stamp+", Signature="+signature},
+   body:payload,signal:AbortSignal.timeout(13000)
+  });
+  const json=await resp.json().catch(()=>null);
+  if(!resp.ok||!json||json.errors?.length||!Array.isArray(json.data?.productOfferV2?.nodes)){
+   // Código 10000 é falha interna da API: uma repetição curta pode recuperar uma indisponibilidade transitória.
+   const graphError=Array.isArray(json?.errors)?json.errors[0]:null;
    const apiMsg=String(graphError?.message||"").replace(/[\r\n\t]+/g," ").replace(/\s+/g," ").slice(0,120);
    const match=apiMsg.match(/\[(\d{1,12})\]/);
    const apiCode=String(graphError?.extensions?.code??graphError?.code??match?.[1]??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
-  throw Error("Shopee HTTP "+resp.status+(apiCode?" código "+apiCode:"")+(apiMsg?": "+apiMsg:" (resposta inesperada)"));
+   if(apiCode==="10000"&&attempt===0){
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    continue;
+   }
+   throw Error("Shopee HTTP "+resp.status+(apiCode?" código "+apiCode:"")+(apiMsg?": "+apiMsg:" (resposta inesperada)"));
+  }
+  return json.data.productOfferV2.nodes;
  }
- return json.data.productOfferV2.nodes;
+ throw Error("Shopee indisponível após nova tentativa.");
 }
 export async function onRequestPost({request,env}){
  const passed=String(request.headers.get("authorization")||"").match(/^Bearer\s+(.+)$/i)?.[1]||"";
