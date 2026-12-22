@@ -2672,7 +2672,7 @@ async function dupCheck(){
   dupVerified=true;
   dupCurrent=Array.isArray(result.correspondencias)?result.correspondencias:[];
   dupRender(dupCurrent);
-  dupStatus.textContent=dupCurrent.length?('⚠️ Encontrado(s) '+dupCurrent.length+' anúncio(s) para revisar.'+(dupCurrent.some(p=>p.bloqueante)?' Um cadastro idêntico já existe; não será possível criar outro.':'')):'✓ Nenhum anúncio repetido identificado por ID, link ou nome semelhante.';
+  dupStatus.textContent=dupCurrent.length?('⚠️ Encontrado(s) '+dupCurrent.length+' anúncio(s) para revisar.'+(dupCurrent.some(p=>p.bloqueante)?' Um cadastro idêntico ou muito semelhante já existe; não será possível criar outro.':'')):'✓ Nenhum anúncio repetido identificado por ID, link ou nome semelhante.';
   return dupCurrent;
  }catch(err){
   if(serial!==dupSerial)return null;
@@ -2836,7 +2836,7 @@ form.addEventListener('submit',async e=>{
  const matches=await dupCheck();
  if(matches===null){status('Não foi possível concluir a verificação de duplicidade. Revise a conexão e tente novamente.');return}
  if(matches.some(m=>m.bloqueante)){
-  status('Cadastro impedido: já existe produto com o mesmo ID, link ou nome. Use “Abrir existente”.');
+  status('Cadastro impedido: já existe produto com o mesmo ID, link ou nome idêntico ou muito semelhante. Use “Abrir existente”.');
   by('raiz-prod-duplicate-panel').scrollIntoView({behavior:'smooth',block:'center'});
   return;
  }
