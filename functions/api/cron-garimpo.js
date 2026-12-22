@@ -4,6 +4,9 @@
  * Novas ofertas ficam PENDENTES; zero publicações automáticas.
  */
 const send=(value,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+function safeError(error,limit=180){
+ return String(error?.message||error||"erro desconhecido").replace(/[\r\n\t]+/g," ").replace(/\s+/g," ").slice(0,limit);
+}
 function validUrl(raw,shopee=false){
  try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&(!shopee||["s.shopee.com.br","shopee.com.br","www.shopee.com.br"].includes(u.hostname))}catch{return false}
 }
@@ -36,8 +39,11 @@ async function shopee(app,secret,term){
  if(!resp.ok||!json||json.errors?.length||!Array.isArray(json.data?.productOfferV2?.nodes)){
   // Registra o motivo real (status HTTP / erro GraphQL) para diagnóstico,
   // sem expor credenciais: só status e mensagem da API, truncados.
-  const apiMsg=String(json?.errors?.[0]?.message||"").replace(/\s+/g," ").slice(0,120);
-  throw Error("Shopee HTTP "+resp.status+(apiMsg?": "+apiMsg:" (resposta inesperada)"));
+  const graphError=Array.isArray(json?.errors)?json.errors[0]:null;
+   const apiMsg=String(graphError?.message||"").replace(/[\r\n\t]+/g," ").replace(/\s+/g," ").slice(0,120);
+   const match=apiMsg.match(/\[(\d{1,12})\]/);
+   const apiCode=String(graphError?.extensions?.code??graphError?.code??match?.[1]??"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
+  throw Error("Shopee HTTP "+resp.status+(apiCode?" código "+apiCode:"")+(apiMsg?": "+apiMsg:" (resposta inesperada)"));
  }
  return json.data.productOfferV2.nodes;
 }
@@ -57,7 +63,11 @@ export async function onRequestPost({request,env}){
  async function db(path,method="GET",payload,prefer){
   const response=await fetch(base+"/rest/v1/"+path,{method,headers:{...head,...(prefer?{Prefer:prefer}:{})},...(payload===undefined?{}:{body:JSON.stringify(payload)}),signal:AbortSignal.timeout(12000)});
   const result=await response.json().catch(()=>null);
-  if(!response.ok)throw Error("Banco de dados retornou HTTP "+response.status);
+  if(!response.ok){
+   const code=String(result?.code||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
+   const message=String(result?.message||"").replace(/[\r\n\t]+/g," ").replace(/\s+/g," ").slice(0,140);
+   throw Error("Banco HTTP "+response.status+(code?" ["+code+"]":"")+(message?": "+message:""));
+  }
   return Array.isArray(result)?result:[];
  }
  // Reserva exclusiva da janela para impedir execuções repetidas.
@@ -66,7 +76,7 @@ export async function onRequestPost({request,env}){
   const inserted=await db("raiz_garimpo_execucoes?on_conflict=janela_utc","POST",{janela_utc:windowTime,situacao:"executando"},"resolution=ignore-duplicates,return=representation");
   if(!inserted.length)return send({ok:true,duplicada:true});
   run=inserted[0];
- }catch{return send({erro:"Não foi possível reservar execução"},502)}
+ }catch(error){return send({erro:"Não foi possível reservar execução",diagnostico:safeError(error,160)},502)}
  const stats={termos_consultados:0,encontrados:0,novos:0,atualizados:0};
  const temas=["chá de camomila","infusor para chá","sementes para horta","chá de hibisco"];
  const seen=new Set(),issues=[];
@@ -106,13 +116,13 @@ export async function onRequestPost({request,env}){
      const item={origem:"shopee_api",loja:"Shopee",item_externo:id,nome:String(p.productName).slice(0,250),link_afiliado:String(p.offerLink).slice(0,1800),imagem_url:validUrl(p.imageUrl)?String(p.imageUrl).slice(0,1800):null,preco_indicativo:goodPrice,preco_base:goodPrice,categoria_sugerida:"A classificar",status:"pendente",detectado_automaticamente:true,visto_em:null};
      const inserted=await db("raiz_oportunidades?on_conflict=origem,item_externo","POST",item,"resolution=ignore-duplicates,return=representation");
      if(inserted.length)stats.novos++;
-    }catch{issues.push("Uma oportunidade não pôde ser registrada")}
+    }catch(error){issues.push("Oportunidade "+id+" não registrada: "+safeError(error,170))}
    }
   }
  }catch{issues.push("Falha inesperada na verificação")}
  const status=issues.length?(stats.termos_consultados?"parcial":"erro"):"concluido";
  try{await db("raiz_garimpo_execucoes?id=eq."+run.id,"PATCH",{situacao:status,concluido_em:new Date().toISOString(),...stats,observacao:issues.length?[...new Set(issues)].join("; ").slice(0,1000):"Varredura concluída; descontos não confirmados pela loja"})}
- catch{return send({erro:"Falha ao gravar resumo da verificação"},502)}
+ catch(error){return send({erro:"Falha ao gravar resumo da verificação",diagnostico:safeError(error,160)},502)}
  return send({ok:status==="concluido",situacao:status,...stats});
 }
 export function onRequestGet(){return send({erro:"Método não permitido"},405)}
