@@ -12,7 +12,10 @@ export default {
      body:JSON.stringify({scheduled_at:controller.scheduledTime}),
      signal:AbortSignal.timeout(110000)
     });
-    if(!result.ok)console.warn("Raiz Ancestral: verificação programada indisponível. HTTP",result.status);
+    const data=await result.json().catch(()=>null);
+    if(!result.ok||(!data?.ok&&!data?.duplicada)){
+     console.warn("Raiz Ancestral: execução agendada com falha. HTTP",result.status,"situação",data?.situacao||"indefinida","detalhe",String(data?.erro||data?.diagnostico||"").slice(0,120));
+    }
    }catch{console.warn("Raiz Ancestral: falha de comunicação na execução agendada")}
   })());
  },
