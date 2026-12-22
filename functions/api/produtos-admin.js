@@ -102,8 +102,8 @@ async function readCatalogForAdmin(ctx,columns){
  return {data:items};
 }
 /* V13.11 — verificação administrativa contra duplicidade.
-   Comparação conservadora: ID Shopee e link são fortes; nomes próximos são avisos
-   (não se assume que variações de tamanho/sabor sejam o mesmo produto). */
+   ID Shopee, link, nome exato e nome muito semelhante (>=82%) bloqueiam;
+   diferenças claras de tamanho e variante continuam sendo comparadas pelos tokens. */
 const dupNorm=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function dupLink(value){
  try{
@@ -143,8 +143,9 @@ function dupeMatches(rows,input,excludeId=0){
   const score=sameShop?dupScore(name,dupNorm(p.nome)):0;
   const exactName=!!(sameShop&&name&&name===dupNorm(p.nome));
   if(!idMatch&&!linkMatch&&!exactName&&score<.82)continue;
-  const reason=idMatch?'ID_SHOPEE':linkMatch?'LINK':exactName?'NOME_IGUAL':'NOME_SEMELHANTE';
-  found.push({id:p.id,nome:p.nome,loja:p.loja,ativo:p.ativo===true,motivo:reason,similaridade:exactName?100:Math.round(score*100),bloqueante:idMatch||linkMatch||exactName});
+  const similarName=score>=.82;
+   const reason=idMatch?'ID_SHOPEE':linkMatch?'LINK':exactName?'NOME_IGUAL':'NOME_SEMELHANTE';
+  found.push({id:p.id,nome:p.nome,loja:p.loja,ativo:p.ativo===true,motivo:reason,similaridade:exactName?100:Math.round(score*100),bloqueante:idMatch||linkMatch||exactName||similarName});
  }
  found.sort((a,b)=>Number(b.bloqueante)-Number(a.bloqueante)||b.similaridade-a.similaridade||Number(b.id)-Number(a.id));
  return found.slice(0,8);
